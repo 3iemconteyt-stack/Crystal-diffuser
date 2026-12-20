@@ -51,6 +51,11 @@ nx ,ny = 0, 400
 nw ,nh = 200 , 300
 crosscolor = (255,70,70)
 
+#overlays
+bswitchx, bswitchy = 100, 50
+spacing = 100
+
+
 if False:
     settings = {}
     settings["Grid"] = 2
@@ -61,7 +66,6 @@ if False:
     with open("asset/settings.json", "w") as f:
         json.dump(settings, f, indent=3)
     
-
 if True:
     with open("asset/settings.json", "r") as f:
         sfile = json.load(f)
@@ -84,7 +88,6 @@ border = border/800*gamesize
 ratiox = 75
 sizex = int((screen_width-border*2*morph)/gridx)
 sizey = int((screen_hight-border*2)/gridy)
-#my_font = pygame.font.Font("asset/Minecraftia.ttf", int(sizex/1.875))
 font = pygame.freetype.Font("asset/Minecraftia.ttf",30)
 gemtouched = (0,0,0)
 preview = True
@@ -122,7 +125,8 @@ selectednote = False
 mousevisible = True
 crossing = False
 crossedsquares = []
-
+switchx = bswitchx+(sizex*gridx)+border*2
+switchy = bswitchy
 
 
 def getcolor(item):
@@ -517,6 +521,15 @@ def drawhints():
             pygame.draw.line(screen, (170,170,170), (notex+20-10,notey+70+i*30+text_height/2), (notex+20+text_width+34,notey+70+i*30+text_height/2), 3)
             crossednote = i
 
+def drawoverlay():
+    pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+20,switchy+20), 10)
+    pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+20,switchy-20), 10)
+
+    pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-20+spacing,switchy+20), 10)
+    pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-20+spacing,switchy-20), 10)
+
+    text_width, text_height = get_textsize(str(gridindex),40)
+    drawtext(str(gridindex),switchx+spacing/2-text_width/2,switchy-text_height/2,False,(50,50,50),40)
 
 def render():
     global preview, gridindex, crossing
@@ -557,6 +570,7 @@ def render():
         else:
             pygame.draw.line(screen, crosscolor, (mousex-sizex/2,mousey-sizey/2), (mousex+sizex/2,mousey+sizey/2), 5)
             pygame.draw.line(screen, crosscolor, (mousex-sizex/2,mousey+sizey/2), (mousex+sizex/2,mousey-sizey/2), 5)
+    drawoverlay()
     pygame.display.update()
 
 
@@ -655,7 +669,13 @@ while running:
                         if cords[nextcell] != "void":
                             lcolor = cords[nextcell][-1]
                         lorigin = ((mx,my,gemtouched),ldirection)
-                        Mnodes = [(mx,my,gemtouched),(mx+ldirection[0],my+ldirection[1],lcolor)]
+                        Mnodes = [(mx,my,gemtouched),(mx+ldirection[0],my+ldirection[1],lcolor)]     
+                if mousex > switchx-20 and mousey > switchy-20 and mousex < switchx+20 and mousey < switchy+20:
+                    switchgrid(-1)
+                if mousex > switchx-20+spacing and mousey > switchy-20 and mousex < switchx+20+spacing and mousey < switchy+20:
+                    switchgrid(1)
+
+
                 if noting:
                     for i in range(6):
                         if distance((cirposx+(sin(i*60+crotation)*csize*2.2),cirposy+(cos(i*60+crotation)*csize*2.2)),(mousex,mousey)) <= csize:
