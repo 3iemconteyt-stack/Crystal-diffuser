@@ -90,7 +90,10 @@ sizex = int((screen_width-border*2*morph)/gridx)
 sizey = int((screen_hight-border*2)/gridy)
 font = pygame.freetype.Font("asset/Minecraftia.ttf",30)
 gemtouched = (0,0,0)
-preview = True
+
+
+current_tool = "hammer"
+
 rotation = 0
 currentshape = [(1,0,0),(9,0,0,),(3,1,0),(1,-1,0)]
 shapeindex = 0
@@ -103,8 +106,8 @@ additionalloss = 0
 Mnodes = []
 ticks = 0
 placedshapes = []
-erasing = False
 clicking = False
+
 gridindex = 0
 gridlist = []
 gridamount = 2
@@ -123,7 +126,6 @@ note1 ,note2 = "a","11"
 notex = bnotex+(sizex*gridx)+border*2
 selectednote = False
 mousevisible = True
-crossing = False
 crossedsquares = []
 switchx = bswitchx+(sizex*gridx)+border*2
 switchy = bswitchy
@@ -184,18 +186,28 @@ def drawtriangle(color, rotation, x, y):
     #draws a polygon based on state 1-4 triangle and 9 square
     x = x*sizex+border*morph
     y = y*sizey+border
+
+    polyface = pygame.Surface((sizex, sizey), pygame.SRCALPHA)
+    bcolor = color
+    color = (color[0],color[1],color[2],128)
+    thickness = 5
     match rotation :
         case 1:
-            pygame.draw.polygon(screen,color,( (x,y), (x+sizex-1,y) ,(x+sizex-1, y+sizey-1) ))
+            pygame.draw.polygon(polyface,color,( (0,0), (sizex-1,0) ,(sizex-1,sizey-1) ))
+            pygame.draw.line(polyface, bcolor , (0,0), (sizex,sizey), thickness)
         case 2:
-            pygame.draw.polygon(screen,color,( (x,y), (x+sizex-1,y) ,(x, y+sizey-1) ))
+            pygame.draw.polygon(polyface,color,( (0,0), (sizex-1,0) ,(0, sizey-1) ))
+            pygame.draw.line(polyface, bcolor , (sizex,0), (0,sizey), thickness)
         case 3:
-            pygame.draw.polygon(screen,color,( (x,y), (x+sizex-1,y+sizey-1) ,(x, y+sizey-1) ))
+            pygame.draw.polygon(polyface,color,( (0,0), (sizex-1,0+sizey-1) ,(0,sizey-1) ))
+            pygame.draw.line(polyface, bcolor , (0,0), (sizex,sizey), thickness)
         case 4:
-            pygame.draw.polygon(screen,color,( (x+sizex-1,y+sizey-1), (x+sizex-1,y) ,(x, y+sizey-1) ))
+            pygame.draw.polygon(polyface,color,( (sizex-1,sizey-1), (0+sizex-1,0) ,(0, 0+sizey-1) ),)
+            pygame.draw.line(polyface, bcolor , (sizex,0), (0,sizey), thickness)
         case 9:
-            rectangle=pygame.Rect((x),(y),(sizex),(sizey))
-            pygame.draw.rect(screen,(color), rectangle)
+            rectangle = pygame.Rect((0),(0),(sizex),(sizey))
+            pygame.draw.rect(polyface,(color), rectangle)
+    screen.blit(polyface, (x, y))
 
 def drawshape(shape,x,y,real):
     #draws a shape and adds in to the grid if real == True
@@ -307,24 +319,36 @@ def drawlaser():
     laserwidth = int(sizex/(ratiox/baselaserwidth))
     circlesize = int(sizex/(ratiox/basecirclesize))
     c_loss = (lossrate+additionalloss) * (microlaser-2)
-
     for x in range(microlaser):
         for i in range(len(nodes)-1):
 
+            nodex = nodes[i][0]
+            nodey = nodes[i][1]
+            b_nodex = nodes[i+1][0]
+            b_nodey = nodes[i+1][1]
             l_color = getcolor(nodes[i][-1])
             #separe (r,g,b) into r g b
             col1, col2, col3 = l_color
             #sets the colors with lost saturation and all
-
             color = (min(255,max(0,int(per(col1,c_loss,2)))), min(255,max(0,int(per(col2,c_loss,2)))), min(255,max(0,int(per(col3,c_loss,2)))))
 
-            point1 = (int((nodes[i][0]*sizex)+(border*morph)+sizex/2),int((nodes[i][1]*sizey)+border)+sizey/2)
-            point2 = (int((nodes[i+1][0]*sizex)+(border*morph)+sizex/2),int((nodes[i+1][1]*sizey)+border)+sizey/2)
+
+
+            point1 = ( int((nodex*sizex)+(border*morph)+sizex/2) , int((nodey*sizey)+border)+sizey/2 )
+
+            point2 = ( int((b_nodex*sizex)+(border*morph)+sizex/2) , int((b_nodey*sizey)+border)+sizey/2 )
 
             pygame.draw.line(screen, color, point1, point2, max(0,laserwidth))
 
-            motion = (nodes[i+1][0]-nodes[i][0],nodes[i+1][1]-nodes[i][1])
-            motion2 = (nodes[i][0]-nodes[i-1][0],nodes[i][1]-nodes[i-1][1])
+            if  cords[(nodex,nodey)][0] == 9 :
+
+                fixed_dis = (point1[0]-point2[0],point1[1]-point2[1])
+                fixed_point1 = (point1[0]-fixed_dis[0]/2,point1[1]-fixed_dis[1]/2)
+                fixed_point2 = (point1[0]+fixed_dis[0]/2,point1[1]+fixed_dis[1]/2)
+                pygame.draw.line(screen, color, fixed_point1, fixed_point2, max(0,laserwidth))
+
+            motion = (b_nodex-nodex,b_nodey-nodey)
+            motion2 = (nodex-nodes[i-1][0],nodey-nodes[i-1][1])
             if motion != motion2 :
                 pygame.draw.circle(screen, color,point1, int(laserwidth/2)+circlesize, 0)
         laserwidth -= widthloss
@@ -532,27 +556,31 @@ def drawoverlay():
     drawtext(str(gridindex),switchx+spacing/2-text_width/2,switchy-text_height/2,False,(50,50,50),40)
 
 def render():
-    global preview, gridindex, crossing
+    global  gridindex, current_tool
     screen.fill(fillcolor)
     drawgrid("grid")
     drawlaser()
     checkcursor()
     if not noting:
-        if preview and checkcursor:
+        if current_tool == "hammer" and checkcursor:
             drawshape(rotateshape(currentshape,rotation),mx,my,False)
     drawgrid("shapes")
     if mousepos == "extended grid":
         drawtriangle(highlight,9,mx,my)
     drawletters()
     mousex, mousey = pygame.mouse.get_pos()
-
+    drawoverlay()
     #if gridindex == 1:
     if noting:
         drawcircles()
     drawhints()
-    if erasing and not noting:
-        preview, crossing = False, False
+
+    #tools
+    if current_tool == "eraser" and not noting:
         drawpicture("asset/eraser.png",mousex,mousey,12*4,13*4)
+    if current_tool == "hammer" and not noting:
+        drawpicture("asset/hammertool.png",mousex-15,mousey+15,14*4,14*4)
+
     if selectednote != False:
         text_width, text_height = get_textsize("["+note1+","+note2+"]", 35)
         cp1 = (nx+nw/2-text_width/2) +get_textsize("["+note1,35)[0]-get_textsize(note1,35)[0]/2
@@ -562,7 +590,7 @@ def render():
         if selectednote == 2:
             pygame.draw.line(screen, (170,170,170), (mousex,mousey), (cp2,ny+30), 2)
 
-    if crossing and not noting:
+    if current_tool == "cross" and not noting:
         ccx, ccy = mx*sizex+border*morph+sizex/2 , my*sizey+border+sizey/2
         if checkcursor():
             pygame.draw.line(screen, crosscolor, (ccx-sizex/2,ccy-sizey/2), (ccx+sizex/2,ccy+sizey/2), 5)
@@ -570,19 +598,18 @@ def render():
         else:
             pygame.draw.line(screen, crosscolor, (mousex-sizex/2,mousey-sizey/2), (mousex+sizex/2,mousey+sizey/2), 5)
             pygame.draw.line(screen, crosscolor, (mousex-sizex/2,mousey+sizey/2), (mousex+sizex/2,mousey-sizey/2), 5)
-    drawoverlay()
+    
+    pygame.draw.circle(screen, (0,0,0), (mousex,mousey), 2)
     pygame.display.update()
 
 
 
 for i in range(gridamount):
     gridlist.append({})
-
 cords = {}
 for x in range(gridx):
     for y in range(gridy):
         cords[(x,y)] = "void"
-
 cords["group"] = []
 cords["nodes"] = []
 cords["notes"] = []
@@ -599,9 +626,11 @@ while running:
         if event.type == pygame.KEYDOWN:
             key = event.key
             if key == pygame.K_SPACE:
-                preview = not preview
-                if preview:
-                    erasing, crossing = False, False
+                if current_tool == "hammer":
+                    current_tool = "empty"
+                else:
+                    current_tool = "hammer"
+
 
             #rotates the current shape
             if key == pygame.K_RIGHT:
@@ -630,13 +659,18 @@ while running:
             if key == pygame.K_g:
                 switchgrid(1)
             if key == pygame.K_TAB:
-                erasing = not erasing
+                if current_tool == "eraser":
+                    current_tool = "empty"
+                else:
+                    current_tool = "eraser"                
+
             if key == pygame.K_m:
-                no = True
+                print(cords)
             if key  == pygame.K_LCTRL:
-                crossing = not crossing
-                if crossing:
-                    erasing, preview = False, False
+                if current_tool == "cross":
+                    current_tool = "empty"
+                else:
+                    current_tool = "cross"
         if event.type == pygame.MOUSEBUTTONUP:
             checkcursor()
             mousex, mousey = pygame.mouse.get_pos()
@@ -651,7 +685,7 @@ while running:
             selectednote = False
             if event.button == 1:
                 if not noting:
-                    if preview:
+                    if current_tool == "hammer":
                         if checkcursor():
                             drawshape(rotateshape(currentshape,rotation),mx,my,True)
                     if mousepos == "extended grid":
@@ -717,7 +751,7 @@ while running:
                     if distance((notex+250+text_width/2,75+2.5),(mousex,mousey)) <= 45:
                         noting = not noting
                         if noting:
-                            erasing = False
+                            current_tool == "empty"
                 if distance((notex+27.5,notey+27.5),(mousex,mousey)) <= 20:
                     notes= []
 
@@ -744,18 +778,23 @@ while running:
                     selectednote = 1
                 if distance((cp2,ny+30),(mousex,mousey)) <= 15:
                     selectednote = 2
+    
     mousevisible = True
     ticks += 1
-    if erasing and clicking:
+    if current_tool == "eraser" and clicking:
         erase()
-    if crossing and not noting and clicking:
+        
+    if current_tool == "cross" and not noting and clicking:
         if checkcursor():
             if (mx,my) not in crossedsquares:
                 crossedsquares.append((mx,my))
-    if erasing:
+
+    if current_tool != "empty":
         mousevisible = False
+
     if selectednote != False:
         mousevisible = False
+
     if mousevisible:
         pygame.mouse.set_visible(True)
     else:
