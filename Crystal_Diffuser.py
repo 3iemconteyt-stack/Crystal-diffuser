@@ -5,6 +5,24 @@ import pygame.freetype
 pygame.init()
 pygame.font.init()
 
+if False:
+    settings = {}
+    settings["Grid"] = 2
+    settings["border"] = border
+    settings["grix"] = gridx
+    settings["gridy"] = gridy
+    settings["game height"] = 800
+    with open("asset/settings.json", "w") as f:
+        json.dump(settings, f, indent=3)
+    
+if True:
+    with open("asset/settings.json", "r") as f:
+        sfile = json.load(f)
+    gridamount = sfile["Grid"]
+    border = sfile["border"]
+    gridx = sfile["grix"]
+    gridy = sfile["gridy"]
+    gamesize = sfile["game height"]
 
 #window settings
 #gamesize is the size of the window
@@ -14,6 +32,21 @@ border = 100
 gridx = 10
 gridy = 8
 
+morph = (gridx/gridy)
+screen_hight = gamesize
+basescreenwidth = screen_hight*morph
+screen_width = screen_hight*morph
+screen = pygame.display.set_mode((screen_width+600, screen_hight))
+pygame.display.set_caption("Crystal Diffuser")
+clock = pygame.time.Clock()
+
+#create and sets important variables
+border = border/800*gamesize
+ratiox = 75
+sizex = int((screen_width-border*2*morph)/gridx)
+sizey = int((screen_hight-border*2)/gridy)
+font = pygame.freetype.Font("asset/Minecraftia.ttf",30)
+gemtouched = (0,0,0)
 
 #color setting 
 #color1 & color 2 are the colors of the squares of the checkboard pattern
@@ -21,6 +54,7 @@ gridy = 8
 #highlight is the color of the square when hovering on a letter/number
 color1 = (50,50,50)
 color2 = (70,70,70)
+color3 = (110,110,110)
 fillcolor = (100,100,100)
 highlight = (255,255,255)
 
@@ -46,54 +80,17 @@ basecirclesize = 10
 bcirposx, bcirposy = 100, 200
 csize = 30
 crotation = 210
-bnotex, notey = 250, 50
+notex, notey = screen_width+275, 50
 nx ,ny = 0, 400
 nw ,nh = 200 , 300
 crosscolor = (255,70,70)
 
 #overlays
-bswitchx, bswitchy = 100, 50
 spacing = 100
+switchsize = 20
+switchx, switchy = (((sizex*gridx)+border*2)+(notex-((sizex*gridx)+border*2))/2)-spacing/2 , border-sizey/2
 
-
-if False:
-    settings = {}
-    settings["Grid"] = 2
-    settings["border"] = border
-    settings["grix"] = gridx
-    settings["gridy"] = gridy
-    settings["game height"] = 800
-    with open("asset/settings.json", "w") as f:
-        json.dump(settings, f, indent=3)
-    
-if True:
-    with open("asset/settings.json", "r") as f:
-        sfile = json.load(f)
-    gridamount = sfile["Grid"]
-    border = sfile["border"]
-    gridx = sfile["grix"]
-    gridy = sfile["gridy"]
-    gamesize = sfile["game height"]
-
-morph = (gridx/gridy)
-screen_hight = gamesize
-basescreenwidth = screen_hight*morph
-screen_width = screen_hight*morph
-screen = pygame.display.set_mode((screen_width+600, screen_hight))
-pygame.display.set_caption("Crystal Diffuser")
-clock = pygame.time.Clock()
-
-#create and sets variables
-border = border/800*gamesize
-ratiox = 75
-sizex = int((screen_width-border*2*morph)/gridx)
-sizey = int((screen_hight-border*2)/gridy)
-font = pygame.freetype.Font("asset/Minecraftia.ttf",30)
-gemtouched = (0,0,0)
-
-
-current_tool = "hammer"
-
+current_tool = "empty"
 rotation = 0
 currentshape = [(1,0,0),(9,0,0,),(3,1,0),(1,-1,0)]
 shapeindex = 0
@@ -123,12 +120,11 @@ ny = ny/800*gamesize
 cirposy = ny + bcirposy
 cirposx = nx + nw/2
 note1 ,note2 = "a","11"
-notex = bnotex+(sizex*gridx)+border*2
 selectednote = False
 mousevisible = True
 crossedsquares = []
-switchx = bswitchx+(sizex*gridx)+border*2
-switchy = bswitchy
+
+
 
 
 def getcolor(item):
@@ -173,10 +169,13 @@ def drawsquare(x,y,mode):
                 drawtriangle(getcolor(ccell[1]),ccell[0],x,y)
         if (x,y) in crossedsquares:
             ccx, ccy = x*sizex+border*morph+sizex/2 , y*sizey+border+sizey/2
-            pygame.draw.line(screen, crosscolor, (ccx-sizex/2,ccy-sizey/2), (ccx+sizex/2,ccy+sizey/2), 5)
-            pygame.draw.line(screen, crosscolor, (ccx-sizex/2,ccy+sizey/2), (ccx+sizex/2,ccy-sizey/2), 5)
+            drawpicture("asset/crosstool.png",ccx,ccy,15*4,15*4)
 
 def drawgrid(mode):
+    if mode == "grid":
+        rectangle = pygame.Rect(border*morph-sizex,border-sizey,sizex*(gridx+2),sizey*(gridy+2))
+        pygame.draw.rect(screen,(color3), rectangle)
+
     #repeats drawsquare() for the whole grid
     for x in range(gridx):
         for y in range (gridy):
@@ -211,7 +210,7 @@ def drawtriangle(color, rotation, x, y):
 
 def drawshape(shape,x,y,real):
     #draws a shape and adds in to the grid if real == True
-    global shouldredraw
+    global shouldredraw, notes
     if checkshapecolision(shape,x,y):
         outshape = []
         shapecolor = shape[0]
@@ -221,6 +220,8 @@ def drawshape(shape,x,y,real):
                 cords[(piece[1]+x),(piece[2]+y)] = (piece[0],shapecolor)
                 outshape.append(((piece[1]+x),(piece[2]+y)))
         if real:
+            if gridindex == 0:
+                notes = []
             shouldredraw = True
             placedshapes.append(outshape)
 
@@ -422,17 +423,21 @@ def drawpicture(picture,x,y,sizex,sizey):
     screen.blit(pic,(x-sizex/2,y-sizey/2))
 
 def erase():
-    global shouldredraw
+    global shouldredraw, notes
     if checkcursor():
         checkcursor()
         if mousecell != "void":
             shouldredraw = True
+            if (mx,my) not in crossedsquares:
+                if gridindex == 0:
+                    notes = []
             for i in range(len(placedshapes)):
                 if (mx,my) in placedshapes[i]:
                     for piece in placedshapes[i]:
                         cords[(piece)] = "void"
                     placedshapes.pop(i) 
                     break
+
         if (mx,my) in crossedsquares:
             crossedsquares.remove((mx,my))
 
@@ -495,7 +500,6 @@ def get_textsize(text, size):
 def drawhints():
     global crossednote
     mousex, mousey = pygame.mouse.get_pos()
-    notex = bnotex+(sizex*gridx)+border*2
     rectangle = pygame.Rect((notex),(notey),(300),(700))
     pygame.draw.rect(screen,(150,150,150), rectangle,0,20)
 
@@ -512,7 +516,6 @@ def drawhints():
     pygame.draw.line(screen, (170,170,170), (notex+27.5-10,notey+27.5-10), (notex+27.5+10,notey+27.5+10), 5)
     pygame.draw.line(screen, (170,170,170), (notex+27.5-10,notey+27.5+10), (notex+27.5+10,notey+27.5-10), 5)
     if gridindex != 0:
-        #drawtext("Notes",notex-text_width/2+150,60,False,getcolor(selectedcolor),30)
         text_width, text_height = get_textsize("+", 45)
         pygame.draw.circle(screen, (200,200,200), (notex+250+text_width/2,75+2.5), 20)
         drawtext("+",notex+250,75-text_height/2+2.5,False,(255,255,255),45)
@@ -546,11 +549,11 @@ def drawhints():
             crossednote = i
 
 def drawoverlay():
-    pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+20,switchy+20), 10)
-    pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+20,switchy-20), 10)
+    pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+switchsize,switchy+switchsize), 10)
+    pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+switchsize,switchy-switchsize), 10)
 
-    pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-20+spacing,switchy+20), 10)
-    pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-20+spacing,switchy-20), 10)
+    pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-switchsize+spacing,switchy+switchsize), 10)
+    pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-switchsize+spacing,switchy-switchsize), 10)
 
     text_width, text_height = get_textsize(str(gridindex),40)
     drawtext(str(gridindex),switchx+spacing/2-text_width/2,switchy-text_height/2,False,(50,50,50),40)
@@ -576,10 +579,7 @@ def render():
     drawhints()
 
     #tools
-    if current_tool == "eraser" and not noting:
-        drawpicture("asset/eraser.png",mousex,mousey,12*4,13*4)
-    if current_tool == "hammer" and not noting:
-        drawpicture("asset/hammertool.png",mousex-15,mousey+15,14*4,14*4)
+
 
     if selectednote != False:
         text_width, text_height = get_textsize("["+note1+","+note2+"]", 35)
@@ -590,16 +590,19 @@ def render():
         if selectednote == 2:
             pygame.draw.line(screen, (170,170,170), (mousex,mousey), (cp2,ny+30), 2)
 
+    if current_tool == "eraser" and not noting:
+        drawpicture("asset/erasertool.png",mousex,mousey,12*4,13*4)
+    if current_tool == "hammer" and not noting:
+        drawpicture("asset/hammertool.png",mousex-15,mousey+15,14*4,14*4)
+
     if current_tool == "cross" and not noting:
         ccx, ccy = mx*sizex+border*morph+sizex/2 , my*sizey+border+sizey/2
-        if checkcursor():
-            pygame.draw.line(screen, crosscolor, (ccx-sizex/2,ccy-sizey/2), (ccx+sizex/2,ccy+sizey/2), 5)
-            pygame.draw.line(screen, crosscolor, (ccx-sizex/2,ccy+sizey/2), (ccx+sizex/2,ccy-sizey/2), 5)
+        if checkcursor() :
+            drawpicture("asset/crosstool.png",ccx,ccy,15*4,15*4)
         else:
-            pygame.draw.line(screen, crosscolor, (mousex-sizex/2,mousey-sizey/2), (mousex+sizex/2,mousey+sizey/2), 5)
-            pygame.draw.line(screen, crosscolor, (mousex-sizex/2,mousey+sizey/2), (mousex+sizex/2,mousey-sizey/2), 5)
+            drawpicture("asset/crosstool.png",mousex,mousey,15*4,15*4)
     
-    pygame.draw.circle(screen, (0,0,0), (mousex,mousey), 2)
+    pygame.draw.circle(screen, (0,0,0), (mousex,mousey), 3)
     pygame.display.update()
 
 
@@ -704,9 +707,9 @@ while running:
                             lcolor = cords[nextcell][-1]
                         lorigin = ((mx,my,gemtouched),ldirection)
                         Mnodes = [(mx,my,gemtouched),(mx+ldirection[0],my+ldirection[1],lcolor)]     
-                if mousex > switchx-20 and mousey > switchy-20 and mousex < switchx+20 and mousey < switchy+20:
+                if mousex > switchx-switchsize and mousey > switchy-switchsize and mousex < switchx+switchsize and mousey < switchy+switchsize:
                     switchgrid(-1)
-                if mousex > switchx-20+spacing and mousey > switchy-20 and mousex < switchx+20+spacing and mousey < switchy+20:
+                if mousex > switchx-switchsize+spacing and mousey > switchy-switchsize and mousex < switchx+switchsize+spacing and mousey < switchy+switchsize:
                     switchgrid(1)
 
 
@@ -819,6 +822,7 @@ while running:
                 if ldirection == "stop":
                     break
             simulatelaser(True)
+
     if gridindex == 0:
         selectednote = False
         noting = False
