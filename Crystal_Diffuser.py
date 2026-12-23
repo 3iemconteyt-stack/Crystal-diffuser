@@ -90,6 +90,11 @@ spacing = 100
 switchsize = 20
 switchx, switchy = (((sizex*gridx)+border*2)+(notex-((sizex*gridx)+border*2))/2)-spacing/2 , border-sizey/2
 
+
+tools = [("hammertool.png","hammer"),("erasertool.png","eraser"),("movetool.png","move"),("crosstool.png","cross")]
+
+
+
 current_tool = "empty"
 rotation = 0
 currentshape = [(1,0,0),(9,0,0,),(3,1,0),(1,-1,0)]
@@ -548,15 +553,28 @@ def drawhints():
             pygame.draw.line(screen, (170,170,170), (notex+20-10,notey+70+i*30+text_height/2), (notex+20+text_width+34,notey+70+i*30+text_height/2), 3)
             crossednote = i
 
+def getpicsize(picture):
+    image = pygame.image.load(picture)
+    return image.get_size()
+
 def drawoverlay():
+    #switch rendering
     pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+switchsize,switchy+switchsize), 10)
     pygame.draw.line(screen, (170,170,170), (switchx,switchy), (switchx+switchsize,switchy-switchsize), 10)
-
     pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-switchsize+spacing,switchy+switchsize), 10)
     pygame.draw.line(screen, (170,170,170), (switchx+spacing,switchy), (switchx-switchsize+spacing,switchy-switchsize), 10)
-
     text_width, text_height = get_textsize(str(gridindex),40)
     drawtext(str(gridindex),switchx+spacing/2-text_width/2,switchy-text_height/2,False,(50,50,50),40)
+
+    #tool selection rendering
+    for i in range(len(tools)):
+
+        pic = "asset/"+tools[i][0]
+        width, height  =getpicsize(pic)
+        print(height)
+        drawpicture(pic,1000+i*80,350,width*4,height*4)
+        drawpicture("asset/toolframe.png",1000+i*80,350,20*4,20*4)
+
 
 def render():
     global  gridindex, current_tool
@@ -573,7 +591,6 @@ def render():
     drawletters()
     mousex, mousey = pygame.mouse.get_pos()
     drawoverlay()
-    #if gridindex == 1:
     if noting:
         drawcircles()
     drawhints()
@@ -591,16 +608,16 @@ def render():
             pygame.draw.line(screen, (170,170,170), (mousex,mousey), (cp2,ny+30), 2)
 
     if current_tool == "eraser" and not noting:
-        drawpicture("asset/erasertool.png",mousex,mousey,12*4,13*4)
+        drawpicture("asset/erasertool.png",mousex+10,mousey-10,12*4,13*4)
     if current_tool == "hammer" and not noting:
-        drawpicture("asset/hammertool.png",mousex-15,mousey+15,14*4,14*4)
+        drawpicture("asset/hammertool.png",mousex-10,mousey+10,14*4,14*4)
 
     if current_tool == "cross" and not noting:
         ccx, ccy = mx*sizex+border*morph+sizex/2 , my*sizey+border+sizey/2
         if checkcursor() :
-            drawpicture("asset/crosstool.png",ccx,ccy,15*4,15*4)
+            drawpicture("asset/crosstool.png",ccx,ccy,20*3,20*3)
         else:
-            drawpicture("asset/crosstool.png",mousex,mousey,15*4,15*4)
+            drawpicture("asset/crosstool.png",mousex,mousey,20*3,20*3)
     
     pygame.draw.circle(screen, (0,0,0), (mousex,mousey), 3)
     pygame.display.update()
