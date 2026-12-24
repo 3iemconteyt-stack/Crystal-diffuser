@@ -81,7 +81,7 @@ bcirposx, bcirposy = 100, 200
 csize = 30
 crotation = 210
 notex, notey = screen_width+275, 50
-nx ,ny = 0, 400
+nx ,ny = 50, 400
 nw ,nh = 200 , 300
 crosscolor = (255,70,70)
 
@@ -92,7 +92,7 @@ switchx, switchy = (((sizex*gridx)+border*2)+(notex-((sizex*gridx)+border*2))/2)
 
 
 tools = [("hammertool.png","hammer"),("erasertool.png","eraser"),("movetool.png","move"),("crosstool.png","cross")]
-
+toolsx, toolsy = ((sizex*gridx)+border*2)+40, 350
 
 
 current_tool = "empty"
@@ -216,18 +216,22 @@ def drawtriangle(color, rotation, x, y):
 def drawshape(shape,x,y,real):
     #draws a shape and adds in to the grid if real == True
     global shouldredraw, notes
+    outshape = []
     if checkshapecolision(shape,x,y):
-        outshape = []
         shapecolor = shape[0]
         for piece in shape[1:]:
             drawtriangle((getcolor(shapecolor)),piece[0],piece[1]+x,piece[2]+y)
             if real:
-                cords[(piece[1]+x),(piece[2]+y)] = (piece[0],shapecolor)
-                outshape.append(((piece[1]+x),(piece[2]+y)))
+                cords[(piece[1]+x),(piece[2]+y)] = [piece[0],shapecolor]
+                outshape.append([(piece[1]+x),(piece[2]+y)])
         if real:
             if gridindex == 0:
                 notes = []
             shouldredraw = True
+
+            #outshape = shape
+            outshape.append(rotation)
+            outshape.append(rotateshape(shape,-rotation))
             placedshapes.append(outshape)
 
 def rotateshape(shape,rotation):
@@ -260,7 +264,7 @@ def checkshapecolision(shape,x,y):
         else:
             legal = False
         for i in range(len(placedshapes)):
-            if (piece[1]+x,piece[2]+y) in placedshapes[i]:
+            if [piece[1]+x,piece[2]+y] in placedshapes[i]:
                 legal = False
     return legal
 
@@ -427,8 +431,8 @@ def drawpicture(picture,x,y,sizex,sizey):
     pic = pygame.transform.scale(picture,(sizex,sizey))
     screen.blit(pic,(x-sizex/2,y-sizey/2))
 
-def erase():
-    global shouldredraw, notes
+def erase(move):
+    global shouldredraw, notes, shapeindex, current_tool, rotation
     if checkcursor():
         checkcursor()
         if mousecell != "void":
@@ -436,10 +440,19 @@ def erase():
             if (mx,my) not in crossedsquares:
                 if gridindex == 0:
                     notes = []
+            
             for i in range(len(placedshapes)):
-                if (mx,my) in placedshapes[i]:
-                    for piece in placedshapes[i]:
-                        cords[(piece)] = "void"
+                if [mx,my] in placedshapes[i]:
+                    currentshape =  placedshapes[i]
+
+                    if move:
+                        rotation = currentshape[-2]
+                        shapeindex = shapes.index(currentshape[-1])
+                        move = False
+                        current_tool = "hammer"
+
+                    for piece in currentshape[:-2]:
+                        cords[tuple(piece)] = "void"
                     placedshapes.pop(i) 
                     break
 
@@ -571,9 +584,13 @@ def drawoverlay():
 
         pic = "asset/"+tools[i][0]
         width, height  =getpicsize(pic)
-        print(height)
-        drawpicture(pic,1000+i*80,350,width*4,height*4)
-        drawpicture("asset/toolframe.png",1000+i*80,350,20*4,20*4)
+        if current_tool != tools[i][1]:
+            if tools[i][1] == "cross":
+                drawpicture(pic,toolsx+i*80,toolsy,width*3,height*3)
+            else:
+                drawpicture(pic,toolsx+i*80,toolsy,width*4,height*4)
+            
+        drawpicture("asset/toolframe.png",toolsx+i*80,toolsy,20*4,20*4)
 
 
 def render():
@@ -590,14 +607,13 @@ def render():
         drawtriangle(highlight,9,mx,my)
     drawletters()
     mousex, mousey = pygame.mouse.get_pos()
-    drawoverlay()
+    if not noting:
+        drawoverlay()
     if noting:
         drawcircles()
+    
     drawhints()
-
     #tools
-
-
     if selectednote != False:
         text_width, text_height = get_textsize("["+note1+","+note2+"]", 35)
         cp1 = (nx+nw/2-text_width/2) +get_textsize("["+note1,35)[0]-get_textsize(note1,35)[0]/2
@@ -607,10 +623,6 @@ def render():
         if selectednote == 2:
             pygame.draw.line(screen, (170,170,170), (mousex,mousey), (cp2,ny+30), 2)
 
-    if current_tool == "eraser" and not noting:
-        drawpicture("asset/erasertool.png",mousex+10,mousey-10,12*4,13*4)
-    if current_tool == "hammer" and not noting:
-        drawpicture("asset/hammertool.png",mousex-10,mousey+10,14*4,14*4)
 
     if current_tool == "cross" and not noting:
         ccx, ccy = mx*sizex+border*morph+sizex/2 , my*sizey+border+sizey/2
@@ -618,6 +630,13 @@ def render():
             drawpicture("asset/crosstool.png",ccx,ccy,20*3,20*3)
         else:
             drawpicture("asset/crosstool.png",mousex,mousey,20*3,20*3)
+
+
+    for i in range(len(tools)):
+        if tools[i][1] == current_tool and tools[i][1] != "cross":
+            pic = "asset/"+tools[i][0]
+            width, height  =getpicsize(pic)
+            drawpicture(pic,mousex,mousey,width*4,height*4)
     
     pygame.draw.circle(screen, (0,0,0), (mousex,mousey), 3)
     pygame.display.update()
@@ -724,11 +743,19 @@ while running:
                             lcolor = cords[nextcell][-1]
                         lorigin = ((mx,my,gemtouched),ldirection)
                         Mnodes = [(mx,my,gemtouched),(mx+ldirection[0],my+ldirection[1],lcolor)]     
-                if mousex > switchx-switchsize and mousey > switchy-switchsize and mousex < switchx+switchsize and mousey < switchy+switchsize:
-                    switchgrid(-1)
-                if mousex > switchx-switchsize+spacing and mousey > switchy-switchsize and mousex < switchx+switchsize+spacing and mousey < switchy+switchsize:
-                    switchgrid(1)
+                    if mousex > switchx-switchsize and mousey > switchy-switchsize and mousex < switchx+switchsize and mousey < switchy+switchsize:
+                        switchgrid(-1)
+                    if mousex > switchx-switchsize+spacing and mousey > switchy-switchsize and mousex < switchx+switchsize+spacing and mousey < switchy+switchsize:
+                        switchgrid(1)
+                    if mousex > toolsx-40 and mousey > toolsy-40 and mousex < toolsx+80*len(tools)+40 and mousey < toolsy+40:
+                        toolselection = round(((mousex-toolsx)/80)-0.)
 
+                        if current_tool == tools[toolselection][1]:
+                            current_tool = "empty"
+                        else:
+                            current_tool = tools[toolselection][1]
+                    if current_tool == "move":
+                        erase(True)
 
                 if noting:
                     for i in range(6):
@@ -761,12 +788,10 @@ while running:
                             case (0,0,0):
                                 ncolor = (1,1,1)
                         notes.append((note1,note2,ncolor))
-                        noting = False
-                
+                        noting = False  
                 if crossednote <= len(notes):
                     notes.pop(crossednote)
                 text_width, text_height = get_textsize("+", 45)
-
                 if gridindex != 0:
                     if distance((notex+250+text_width/2,75+2.5),(mousex,mousey)) <= 45:
                         noting = not noting
@@ -802,19 +827,15 @@ while running:
     mousevisible = True
     ticks += 1
     if current_tool == "eraser" and clicking:
-        erase()
-        
+        erase(False)  
     if current_tool == "cross" and not noting and clicking:
         if checkcursor():
-            if (mx,my) not in crossedsquares:
+            if (mx,my) not in crossedsquares and cords.get((mx,my)) == "void":
                 crossedsquares.append((mx,my))
-
     if current_tool != "empty":
         mousevisible = False
-
     if selectednote != False:
         mousevisible = False
-
     if mousevisible:
         pygame.mouse.set_visible(True)
     else:
